@@ -13,3 +13,6 @@ export DefaultIMModule=fcitx
 # 2025-08-19 grammatical modification (handle empty/unset case)
 LD_LIBRARY_PATH="/usr/local/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 export LD_LIBRARY_PATH
+
+XDG_CONFIG_HOME="$HOME/.config"
+export XDG_CONFIG_HOME
