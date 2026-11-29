@@ -1,9 +1,5 @@
 # env
-export LANG="ja_JP.UTF-8"
-export LC_MESSAGES=C
-export LC_TIME=C
-export DATE=`date +%F`
-export EDITOR=vim
+export DATE=$(date +%F)
 # general
 autoload -U compinit; compinit
 autoload -U colors; colors
@@ -55,11 +51,6 @@ export GREP_COLORS="fn=32:mt=01;31"
 alias nap="sudo shutdown -s"
 # 2015-10-20
 alias xdssh="ssh nethack@xd.cm"
-# perl5 settings that I hate
-export PERL5LIB="$HOME/perl5/lib/perl5${PERL5LIB:+:${PERL5LIB}}"
-export PERL_LOCAL_LIB_ROOT="$HOME/perl5${PERL_LOCAL_LIB_ROOT:+:${PERL_LOCAL_LIB_ROOT}}"
-export PERL_MB_OPT="--install_base \"$HOME/perl5\""
-export PERL_MM_OPT="INSTALL_BASE=$HOME/perl5"
 # colorized man
 man() {
     LESS_TERMCAP_mb=$'\e[1;36m' \
@@ -82,12 +73,6 @@ darwin*)
 linux*)
     alias ls="ls --color"
     MIGEMO_DICT="/usr/share/cmigemo/utf-8/migemo-dict"
-    # 2024-01-23 X410 setting (in the case /etc/resolv.conf is not correct)
-    if [ "${NAME:0:1}" = "L" ]; then
-        export DISPLAY=$(ip route | awk '/default/ {print $3; exit}'):0.0
-    fi
-    # 2026-11-13 graphics settings for chromium
-    export GALLIUM_DRIVER=d3d12
     ;;
 esac
 
