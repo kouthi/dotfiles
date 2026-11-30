@@ -38,7 +38,7 @@ This function should only modify configuration layer settings."
      ;; Uncomment some layer names and press `SPC f e R' (Vim style) or
      ;; `M-m f e R' (Emacs style) to install them.
      ;; ----------------------------------------------------------------
-     auto-completion
+     ;; auto-completion
      ;; better-defaults
      emacs-lisp
      git
@@ -74,7 +74,7 @@ This function should only modify configuration layer settings."
    ;; `dotspacemacs/user-config'. To use a local version of a package, use the
    ;; `:location' property: '(your-package :location "~/path/to/your-package/")
    ;; Also include the dependencies as they will not be resolved automatically.
-   dotspacemacs-additional-packages '()
+   dotspacemacs-additional-packages '(copilot)
 
    ;; A list of packages that cannot be updated.
    dotspacemacs-frozen-packages '()
@@ -726,6 +726,22 @@ before packages are loaded."
   (setq markdown-enable-math t)
   (setq markdown-indent-on-enter nil)
   (setq org-superstar-item-bullet-alist '((?* . ?⁇) (?+ . ?‼) (?- . ?‣)))
+  ;; Copilot
+  (add-hook 'prog-mode-hook #'copilot-mode)
+  (with-eval-after-load 'copilot
+    ;; keybindings
+    (define-key copilot-completion-map (kbd "<tab>") #'copilot-accept-completion)
+    (define-key copilot-completion-map (kbd "TAB") #'copilot-accept-completion)
+    (define-key copilot-completion-map (kbd "C-<tab>") #'copilot-accept-completion-by-word)
+    (define-key copilot-completion-map (kbd "C-TAB") #'copilot-accept-completion-by-word)
+    (define-key copilot-completion-map (kbd "M-n") #'copilot-next-completion)
+    (define-key copilot-completion-map (kbd "M-p") #'copilot-previous-completion)
+    ;; ddskk suppression
+    (defun my/copilot-disable-during-ddskk ()
+      (and (boundp 'skk-henkan-mode)
+           (memq skk-henkan-mode '(on active))))
+    (add-to-list 'copilot-disable-predicates #'my/copilot-disable-during-ddskk)
+    (add-to-list 'copilot-disable-display-predicates #'my/copilot-disable-during-ddskk))
   )
 
 
