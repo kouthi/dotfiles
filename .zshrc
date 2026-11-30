@@ -104,3 +104,8 @@ export COLORTERM=truecolor
 
 # 2026-11-10 fzf
 (( $+commands[fzf] )) && source <(fzf --zsh)
+export FZF_DEFAULT_OPTS='--layout=reverse --info=inline-right'
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/kkobayas/.local/bin:$PATH"
