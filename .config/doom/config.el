@@ -191,6 +191,12 @@
     (setf (alist-get cat completion-category-overrides)
           '((styles my/orderless-fast basic)))))
 
+(when (featurep :system 'macos)
+  (after! consult
+    ;; macOS BSD `locate' rejects GNU long options (e.g. `--ignore-case');
+    ;; use Spotlight (`mdfind') instead.
+    (setq consult-locate-args "mdfind -name")))
+
 (defun my/search-onedrive ()
   "Search in ~/onedrive using `consult-ripgrep'."
   (interactive)
