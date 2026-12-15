@@ -227,11 +227,6 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
         (:prefix ("f" . "file")
          :desc "Spotlight search (mdfind)" "m" #'my/search-mdfind)))
 
-(defun my/search-onedrive ()
-  "Search in ~/onedrive using `consult-ripgrep'."
-  (interactive)
-  (consult-ripgrep "~/onedrive"))
-
 ;;
 ;;; Spell Checking
 
