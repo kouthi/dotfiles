@@ -2,62 +2,307 @@
 
 ;; Place your private configuration here! Remember, you do not need to run 'doom
 ;; sync' after modifying this file!
-(setq all-the-icons-scale-factor 0.8)
 
-
-;; Some functionality uses this to identify you, e.g. GPG configuration, email
-;; clients, file templates and snippets.
-(setq user-full-name "John Doe"
-      user-mail-address "john@doe.com")
-
-;; Doom exposes five (optional) variables for controlling fonts in Doom. Here
-;; are the three important ones:
 ;;
-;; + `doom-font'
-;; + `doom-variable-pitch-font'
-;; + `doom-big-font' -- used for `doom-big-font-mode'; use this for
-;;   presentations or streaming.
+;;; General & UI
+
+(setq-default fill-column 90)
+
+(setq select-enable-clipboard nil
+      calendar-week-start-day 1
+      display-line-numbers-type nil
+      which-key-idle-delay 0.4
+      which-key-idle-secondary-delay 0.01
+      doom-scratch-initial-major-mode 'text-mode
+      initial-major-mode 'text-mode)
+
+;; Doom enables `global-hl-line-mode' lazily on `doom-first-buffer-hook'.
+(remove-hook 'doom-first-buffer-hook #'global-hl-line-mode)
+
+;; Show trailing whitespace in prog/text modes (Doom disables it in Org automatically).
+(add-hook! '(prog-mode-hook text-mode-hook) #'doom-enable-show-trailing-whitespace-h)
+
+;; Highlight delimiters in programming modes (cf. `dotspacemacs-highlight-delimiters').
+(add-hook 'prog-mode-hook #'rainbow-delimiters-mode)
+
+;; Omit ASCII/image banner on Doom dashboard (cf. `dotspacemacs-startup-banner').
+(remove-hook '+doom-dashboard-functions #'doom-dashboard-widget-banner)
+
+;; WSL default frame geometry
+(when (and (featurep :system 'linux) (getenv "WSLENV"))
+  (add-to-list 'default-frame-alist '(width . 95))
+  (add-to-list 'default-frame-alist '(height . 56)))
+
 ;;
-;; They all accept either a font-spec, font string ("Input Mono-12"), or xlfd
-;; font string. You generally only need these two:
-;; (setq doom-font (font-spec :family "monospace" :size 12 :weight 'semi-light)
-;;       doom-variable-pitch-font (font-spec :family "sans" :size 13))
-(setq doom-font (font-spec :8amily "HackGen Console NF" :size 18)
+;;; Fonts
+
+(setq doom-font
+      (font-spec :family "HackGen Console NF"
+                 :size (if (and (featurep :system 'linux)
+                                (string-match-p "L" (system-name)))
+                           18
+                         16)
+                 :weight 'normal
+                 :width 'normal)
       doom-variable-pitch-font (font-spec :family "HackGen35 Console NF")
-      doom-unicode-font (font-spec :family "HackGen Console NF")
       doom-big-font (font-spec :family "HackGen Console NF" :size 21))
 
-;; There are two ways to load a theme. Both assume the theme is installed and
-;; available. You can either set `doom-theme' or manually load a theme with the
-;; `load-theme' function. This is the default:
-(setq doom-theme 'leuven)
+(add-hook! 'after-setting-font-hook
+  (defun my/setup-japanese-fonts-h ()
+    "Configure Japanese JIS X 0208 and ideographic space fallback fonts."
+    (when (find-font (font-spec :family "Migu 1M"))
+      (set-fontset-font t 'japanese-jisx0208 (font-spec :family "Migu 1M")))
+    (when (find-font (font-spec :family "HackGen Console NF"))
+      (set-fontset-font t '(#x3000 . #x3000) (font-spec :family "HackGen Console NF")))))
 
-;; If you use `org' and don't want your org files in the default location below,
-;; change `org-directory'. It must be set before org loads!
-(setq org-directory "~/onedrive/org/")
-
-;; This determines the style of line numbers in effect. If set to `nil', line
-;; numbers are disabled. For relative line numbers, set this to `relative'.
-(setq display-line-numbers-type nil)
-
-
-;; Here are some additional functions/macros that could help you configure Doom:
 ;;
-;; - `load!' for loading external *.el files relative to this one
-;; - `use-package!' for configuring packages
-;; - `after!' for running code after a package has loaded
-;; - `add-load-path!' for adding directories to the `load-path', relative to
-;;   this file. Emacs searches the `load-path' when you load packages with
-;;   `require' or `use-package'.
-;; - `map!' for binding new keys
+;;; Themes & macOS Appearance Sync
+
+;; Must be set before `leuven-theme' is loaded.
+(setq leuven-scale-outline-headlines nil
+      leuven-scale-org-agenda-structure nil)
+
+(defun my/macos-appearance->theme (appearance)
+  "Return the Doom theme symbol corresponding to macOS APPEARANCE."
+  (pcase appearance
+    ('dark 'doom-dracula)
+    ('light 'leuven)))
+
+(setq doom-theme
+      (if (featurep :system 'macos)
+          (cond
+           ((boundp 'ns-system-appearance)
+            (or (my/macos-appearance->theme ns-system-appearance) 'leuven))
+           ((fboundp 'mac-application-state)
+            (pcase (plist-get (mac-application-state) :appearance)
+              ("NSAppearanceNameDarkAqua" 'doom-dracula)
+              (_ 'leuven)))
+           (t 'leuven))
+        'leuven))
+
+(custom-theme-set-faces! 'leuven
+  '(fringe :background "white")
+  '(org-drawer :height 0.2)
+  '(org-special-keyword :height 0.8)
+  '(org-property-value :height 0.8))
+
+(custom-theme-set-faces! 'doom-dracula
+  '(fringe :background "#282A36"))
+
+(defun my/sync-theme-to-macos-appearance (appearance)
+  "Sync Doom's active theme to macOS system APPEARANCE (`light' or `dark')."
+  (when-let* ((target-theme (my/macos-appearance->theme appearance))
+              ((not (equal custom-enabled-themes (list target-theme)))))
+    (mapc #'disable-theme custom-enabled-themes)
+    (setq doom-theme target-theme)
+    (load-theme target-theme t)))
+
+(defun my/macos-theme-switcher-legacy (&rest _)
+  "Sync theme for the emacs-mac port appearance change hook."
+  (pcase (plist-get (mac-application-state) :appearance)
+    ("NSAppearanceNameDarkAqua" (my/sync-theme-to-macos-appearance 'dark))
+    ("NSAppearanceNameAqua" (my/sync-theme-to-macos-appearance 'light))))
+
+(when (featurep :system 'macos)
+  (cond
+   ((boundp 'ns-system-appearance)
+    (add-hook 'ns-system-appearance-change-functions
+              #'my/sync-theme-to-macos-appearance))
+   ((fboundp 'mac-application-state)
+    (add-hook 'mac-effective-appearance-change-hook
+              #'my/macos-theme-switcher-legacy))))
+
 ;;
-;; To get information about any of these functions/macros, move the cursor over
-;; the highlighted symbol at press 'K' (non-evil users must press 'C-c c k').
-;; This will open documentation for it, including demos of how they are used.
+;;; macOS Modifier Keys
+
+(when (featurep :system 'macos)
+  (setq mac-option-modifier 'none
+        ns-option-modifier 'none
+        mac-right-command-modifier 'meta
+        ns-right-command-modifier 'meta))
+
 ;;
-;; You can also try 'gd' (or 'C-c c d') to jump to their definition and see how
-;; they are implemented.
-(use-package! valign
+;;; Evil
+
+(after! evil
+  (setq evil-insert-state-cursor '("chartreuse1" box))
+  (map! :map evil-normal-state-map
+        "C-a" #'evil-numbers/inc-at-pt
+        "C-x" #'evil-numbers/dec-at-pt))
+
+;;
+;;; Migemo, Orderless & Search
+
+(when (and (featurep :system 'macos)
+           (file-exists-p "/opt/homebrew/share/migemo/utf-8/migemo-dict"))
+  (setq migemo-dictionary "/opt/homebrew/share/migemo/utf-8/migemo-dict"))
+
+(after! orderless
+  (defun my/orderless-migemo (component)
+    "Match ASCII COMPONENT as a Migemo regexp when cmigemo is active."
+    (when (and (featurep 'migemo)
+               (bound-and-true-p migemo-process)
+               (process-live-p migemo-process)
+               (>= (length component) 2)
+               (string-match-p "\\`[a-zA-Z0-9_-]+\\'" component))
+      (let ((pattern (migemo-get-pattern component)))
+        (condition-case nil
+            (progn (string-match-p pattern "") pattern)
+          (invalid-regexp nil)))))
+
+  ;; Fast non-Migemo style for English-only categories (M-x, describe-*, etc.)
+  (orderless-define-completion-style my/orderless-fast
+    "Orderless without Migemo for English-only completion categories."
+    (orderless-matching-styles '(orderless-literal orderless-regexp)))
+
+  (add-to-list 'orderless-matching-styles #'my/orderless-migemo 'append)
+
+  (dolist (cat '(command function variable symbol face))
+    (setf (alist-get cat completion-category-overrides)
+          '((styles my/orderless-fast basic)))))
+
+(defun my/search-onedrive ()
+  "Search in ~/onedrive using `consult-ripgrep'."
+  (interactive)
+  (consult-ripgrep "~/onedrive"))
+
+;;
+;;; Spell Checking
+
+(after! ispell
+  (setq ispell-local-dictionary-alist
+        '((nil "[a-zA-Z]" "[^a-zA-Z]" "'" t ("-d" "en" "--encoding=utf-8") nil utf-8))))
+
+(after! flyspell
+  (defvar-local my/flyspell--orig-predicate nil)
+
+  (defun my/flyspell-check-word-p ()
+    "Skip words shorter than 3 chars while preserving mode-specific predicate."
+    (and (or (null my/flyspell--orig-predicate)
+             (funcall my/flyspell--orig-predicate))
+         (let ((word (thing-at-point 'word t)))
+           (and word (>= (length word) 3)))))
+
+  (defun my/flyspell-setup-predicate-h ()
+    "Wrap existing `flyspell-generic-check-word-predicate' with length check."
+    (unless (eq flyspell-generic-check-word-predicate #'my/flyspell-check-word-p)
+      (setq-local my/flyspell--orig-predicate flyspell-generic-check-word-predicate
+                  flyspell-generic-check-word-predicate #'my/flyspell-check-word-p)))
+
+  (add-hook 'flyspell-mode-hook #'my/flyspell-setup-predicate-h 'append))
+
+;;
+;;; DDSKK
+
+(setq default-input-method "japanese-skk"
+      skk-j-mode-function-key-usage 'conversion)
+
+(after! skk
+  (defadvice! my/skk-fix-extra-jisyo-paths-a (&rest _)
+    "Resolve missing SKK dictionary paths under Spacemacs's skk-get-jisyo dir."
+    :before #'skk-adjust-user-option
+    (let ((fallback-dir (expand-file-name "~/.config/chemacs/spacemacs/private/skk-get-jisyo/")))
+      (when (and (boundp 'skk-extra-jisyo-file-list)
+                 (file-directory-p fallback-dir))
+        (setq skk-extra-jisyo-file-list
+              (mapcar (lambda (path)
+                        (if (and (stringp path) (not (file-exists-p path)))
+                            (let ((candidate (expand-file-name (file-name-nondirectory path)
+                                                               fallback-dir)))
+                              (if (file-exists-p candidate) candidate path))
+                          path))
+                      skk-extra-jisyo-file-list))))))
+
+(defun my/skk-enter-insert-state-h ()
+  "Enable SKK in latin mode when entering Evil insert state."
+  (when (require 'skk nil t)
+    (skk-latin-mode-on)))
+
+(defun my/skk-exit-insert-state-h ()
+  "Disable SKK when exiting Evil insert state."
+  (when (bound-and-true-p skk-mode)
+    (skk-mode -1)))
+
+(add-hook 'evil-insert-state-entry-hook #'my/skk-enter-insert-state-h)
+(add-hook 'evil-insert-state-exit-hook #'my/skk-exit-insert-state-h)
+
+;;
+;;; Org
+
+;; Must be set before `org' loads.
+(setq org-directory "~/onedrive"
+      +org-capture-notes-file "capture.org"
+      org-default-notes-file (expand-file-name "capture.org" org-directory)
+      org-agenda-files (list org-directory)
+      org-safe-remote-resources
+      '("\\`https://fniessen\\.github\\.io/org-html-themes/org/setup/html-theme-bigblow\\.setup\\'"
+        "\\`https://fniessen\\.github\\.io/org-html-themes/org/setup/html-theme-readtheorg\\.setup\\'"))
+
+(defconst my/org-drawer-line-re
+  "^[ \t]*:[[:alnum:]_@#%+-]+:.*\\(\n\\)"
+  "Matches drawer/property lines such as :PROPERTIES:, :DATE: ..., :END:.")
+
+(add-hook! 'org-mode-hook
+  (defun my/org-mode-setup-h ()
+    "Buffer-local customizations for `org-mode'."
+    (setq-local evil-auto-indent nil)
+    (make-local-variable 'font-lock-extra-managed-props)
+    (cl-pushnew 'line-height font-lock-extra-managed-props)))
+
+(after! org
+  (setq org-default-notes-file (expand-file-name "capture.org" org-directory)
+        org-startup-indented t
+        org-indent-indentation-per-level 0
+        org-list-indent-offset 0
+        org-agenda-include-diary t
+        org-preview-latex-image-directory "/tmp/"
+        org-use-sub-superscripts '{}
+        org-export-with-drawers '(not "LOGBOOK" "REVIEW_DATA")
+        org-list-allow-alphabetical t
+        org-capture-templates
+        (mapcar (lambda (template)
+                  (list (car template) (cadr template) 'entry
+                        (list 'file+headline "" (caddr template))
+                        "* %T %?" :prepend t :empty-lines 1 :kill-buffer t))
+                '(("j" "Note: note-takings to facilitate knowledge build-up process" "Note")
+                  ("k" "Tips: how-to techniques, don't wanna forget, seriously" "Tips")
+                  ("l" "Idea: fleeting thoughts, let's make them happen someday" "Idea"))))
+  ;; Exclude drawer trailing newlines from line-height calculation
+  (font-lock-add-keywords
+   'org-mode
+   `((,my/org-drawer-line-re 1 '(face nil line-height t)))
+   'append))
+
+(after! org-superstar
+  (setq org-superstar-item-bullet-alist '((?* . ?⁇) (?+ . ?‼) (?- . ?‣))))
+
+;;
+;;; Markdown
+
+(after! markdown-mode
+  (setq markdown-enable-math t
+        markdown-indent-on-enter nil))
+
+;;
+;;; Copilot
+
+(use-package! copilot
+  :hook (prog-mode . copilot-mode)
+  :init
+  (setq copilot-install-dir (expand-file-name "copilot" doom-cache-dir))
   :config
-  (add-hook 'org-mode-hook #'valign-mode)
-  (setq valign-fancy-bar t))
+  (defun my/copilot-disable-during-ddskk ()
+    "Return non-nil when DDSKK is actively converting."
+    (and (boundp 'skk-henkan-mode)
+         (memq skk-henkan-mode '(on active))))
+
+  (map! :map copilot-completion-map
+        "<tab>"   #'copilot-accept-completion
+        "TAB"     #'copilot-accept-completion
+        "C-<tab>" #'copilot-accept-completion-by-word
+        "C-TAB"   #'copilot-accept-completion-by-word
+        "M-n"     #'copilot-next-completion
+        "M-p"     #'copilot-previous-completion)
+
+  (add-to-list 'copilot-disable-predicates #'my/copilot-disable-during-ddskk)
+  (add-to-list 'copilot-disable-display-predicates #'my/copilot-disable-during-ddskk))
