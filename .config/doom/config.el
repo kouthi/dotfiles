@@ -131,6 +131,36 @@
         "C-x" #'evil-numbers/dec-at-pt))
 
 ;;
+;;; Vertico
+
+(after! vertico
+  (defvar my/vertico-hide-dotfiles t
+    "When non-nil, hide dotfiles in Vertico file completion unless input starts with `.'.")
+
+  (defadvice! my/vertico--hide-dotfiles-a (cands)
+    "Hide dotfiles in Vertico file completion unless input explicitly starts with `.'."
+    :filter-return #'completion-pcm--filename-try-filter
+    (if (and my/vertico-hide-dotfiles
+             (bound-and-true-p vertico-mode)
+             (minibufferp)
+             (eq 'file (vertico--metadata-get 'category)))
+        (let* ((content (minibuffer-contents-no-properties))
+               (input (if (and (stringp vertico--base)
+                               (not (string-empty-p vertico--base))
+                               (string-prefix-p vertico--base content))
+                          (substring content (length vertico--base))
+                        (file-name-nondirectory content))))
+          (if (string-match-p "\\(?:\\`\\|[[:space:]]\\)\\(?:[=^`~%]\\|\\\\\\)?\\." input)
+              cands
+            (cl-remove-if
+             (lambda (cand)
+               (and (string-prefix-p "." cand)
+                    (not (string-prefix-p "./" cand))
+                    (not (string-prefix-p "../" cand))))
+             cands)))
+      cands)))
+
+;;
 ;;; Migemo, Orderless & Search
 
 (when (and (featurep :system 'macos)
