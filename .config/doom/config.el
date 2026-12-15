@@ -195,7 +195,37 @@
   (after! consult
     ;; macOS BSD `locate' rejects GNU long options (e.g. `--ignore-case');
     ;; use Spotlight (`mdfind') instead.
-    (setq consult-locate-args "mdfind -name")))
+    (setq consult-locate-args "mdfind -name"))
+
+  (defconst my/mdfind-content-script
+    "opts=(); terms=(); bs='\\'; dq='\"'
+while (( $# )); do
+  if [[ $1 == -onlyin && $# -ge 2 ]]; then
+    d=$2; [[ $d == \\~ ]] && d=$HOME || d=${d/#\\~\\//$HOME/}
+    opts+=(-onlyin \"$d\")
+    shift 2
+  else
+    t=${${1//\"$bs\"/$bs$bs}//\"$dq\"/$bs$dq}
+    terms+=(\"kMDItemTextContent == ${dq}*${t}*${dq}c\")
+    shift
+  fi
+done
+(( $#terms )) || exit 0
+exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
+    "Zsh helper that turns terms into strict `mdfind' `kMDItemTextContent' AND queries.")
+
+  (defun my/search-mdfind ()
+    "Search file contents strictly via macOS Spotlight (`mdfind')."
+    (interactive)
+    (require 'consult)
+    ;; Pass the script as a symbol so `consult--build-args' evaluates it
+    ;; without splitting on whitespace.
+    (dlet ((consult-locate-args (list "/bin/zsh" "-fc" 'my/mdfind-content-script "_")))
+      (consult-locate)))
+
+  (map! :leader
+        (:prefix ("f" . "file")
+         :desc "Spotlight search (mdfind)" "m" #'my/search-mdfind)))
 
 (defun my/search-onedrive ()
   "Search in ~/onedrive using `consult-ripgrep'."
