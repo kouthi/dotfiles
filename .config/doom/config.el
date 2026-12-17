@@ -16,17 +16,14 @@
       doom-scratch-initial-major-mode 'text-mode
       initial-major-mode 'text-mode)
 
-;; Doom enables `global-hl-line-mode' lazily on `doom-first-buffer-hook'.
-(remove-hook 'doom-first-buffer-hook #'global-hl-line-mode)
+;; Disable `global-hl-line-mode' everywhere.
+(setq global-hl-line-modes nil)
 
 ;; Show trailing whitespace in prog/text modes (Doom disables it in Org automatically).
 (add-hook! '(prog-mode-hook text-mode-hook) #'doom-enable-show-trailing-whitespace-h)
 
-;; Highlight delimiters in programming modes (cf. `dotspacemacs-highlight-delimiters').
-(add-hook 'prog-mode-hook #'rainbow-delimiters-mode)
-
 ;; Omit ASCII/image banner on Doom dashboard (cf. `dotspacemacs-startup-banner').
-(remove-hook '+doom-dashboard-functions #'doom-dashboard-widget-banner)
+(remove-hook '+dashboard-functions #'+dashboard-widget-banner)
 
 ;; WSL default frame geometry
 (when (and (featurep :system 'linux) (getenv "WSLENV"))
@@ -62,22 +59,9 @@
 (setq leuven-scale-outline-headlines nil
       leuven-scale-org-agenda-structure nil)
 
-(defun my/macos-appearance->theme (appearance)
-  "Return the Doom theme symbol corresponding to macOS APPEARANCE."
-  (pcase appearance
-    ('dark 'doom-dracula)
-    ('light 'leuven)))
-
 (setq doom-theme
       (if (featurep :system 'macos)
-          (cond
-           ((boundp 'ns-system-appearance)
-            (or (my/macos-appearance->theme ns-system-appearance) 'leuven))
-           ((fboundp 'mac-application-state)
-            (pcase (plist-get (mac-application-state) :appearance)
-              ("NSAppearanceNameDarkAqua" 'doom-dracula)
-              (_ 'leuven)))
-           (t 'leuven))
+          '(doom-dracula . leuven)
         'leuven))
 
 (custom-theme-set-faces! 'leuven
@@ -89,28 +73,19 @@
 (custom-theme-set-faces! 'doom-dracula
   '(fringe :background "#282A36"))
 
-(defun my/sync-theme-to-macos-appearance (appearance)
-  "Sync Doom's active theme to macOS system APPEARANCE (`light' or `dark')."
-  (when-let* ((target-theme (my/macos-appearance->theme appearance))
-              ((not (equal custom-enabled-themes (list target-theme)))))
-    (mapc #'disable-theme custom-enabled-themes)
-    (setq doom-theme target-theme)
-    (load-theme target-theme t)))
+(when (and (featurep :system 'macos)
+           (boundp 'ns-system-appearance))
+  (defun my/sync-theme-to-macos-appearance (appearance)
+    "Sync Doom's active theme to macOS system APPEARANCE (`light' or `dark')."
+    (when-let* ((target-theme (pcase appearance
+                                ('dark 'doom-dracula)
+                                ('light 'leuven)))
+                ((not (equal custom-enabled-themes (list target-theme)))))
+      (mapc #'disable-theme custom-enabled-themes)
+      (load-theme target-theme t)))
 
-(defun my/macos-theme-switcher-legacy (&rest _)
-  "Sync theme for the emacs-mac port appearance change hook."
-  (pcase (plist-get (mac-application-state) :appearance)
-    ("NSAppearanceNameDarkAqua" (my/sync-theme-to-macos-appearance 'dark))
-    ("NSAppearanceNameAqua" (my/sync-theme-to-macos-appearance 'light))))
-
-(when (featurep :system 'macos)
-  (cond
-   ((boundp 'ns-system-appearance)
-    (add-hook 'ns-system-appearance-change-functions
-              #'my/sync-theme-to-macos-appearance))
-   ((fboundp 'mac-application-state)
-    (add-hook 'mac-effective-appearance-change-hook
-              #'my/macos-theme-switcher-legacy))))
+  (add-hook 'ns-system-appearance-change-functions
+            #'my/sync-theme-to-macos-appearance))
 
 ;;
 ;;; macOS Modifier Keys
@@ -162,10 +137,6 @@
 
 ;;
 ;;; Migemo, Orderless & Search
-
-(when (and (featurep :system 'macos)
-           (file-exists-p "/opt/homebrew/share/migemo/utf-8/migemo-dict"))
-  (setq migemo-dictionary "/opt/homebrew/share/migemo/utf-8/migemo-dict"))
 
 (after! orderless
   (defun my/orderless-migemo (component)
@@ -224,7 +195,7 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
       (consult-locate)))
 
   (map! :leader
-        (:prefix ("f" . "file")
+        (:prefix "f"
          :desc "Spotlight search (mdfind)" "m" #'my/search-mdfind)))
 
 ;;
@@ -293,7 +264,6 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
 ;; Must be set before `org' loads.
 (setq org-directory "~/onedrive"
       +org-capture-notes-file "capture.org"
-      org-default-notes-file (expand-file-name "capture.org" org-directory)
       org-agenda-files (list org-directory)
       org-safe-remote-resources
       '("\\`https://fniessen\\.github\\.io/org-html-themes/org/setup/html-theme-bigblow\\.setup\\'"
@@ -311,15 +281,10 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
     (cl-pushnew 'line-height font-lock-extra-managed-props)))
 
 (after! org
-  (setq org-default-notes-file (expand-file-name "capture.org" org-directory)
-        org-startup-indented t
-        org-indent-indentation-per-level 0
+  (setq org-indent-indentation-per-level 0
         org-list-indent-offset 0
         org-agenda-include-diary t
-        org-preview-latex-image-directory "/tmp/"
-        org-use-sub-superscripts '{}
         org-export-with-drawers '(not "LOGBOOK" "REVIEW_DATA")
-        org-list-allow-alphabetical t
         org-capture-templates
         (mapcar (lambda (template)
                   (list (car template) (cadr template) 'entry
@@ -334,8 +299,8 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
    `((,my/org-drawer-line-re 1 '(face nil line-height t)))
    'append))
 
-(after! org-superstar
-  (setq org-superstar-item-bullet-alist '((?* . ?⁇) (?+ . ?‼) (?- . ?‣))))
+(after! org-modern
+  (setq org-modern-list '((?* . "⁇") (?+ . "‼") (?- . "‣"))))
 
 ;;
 ;;; Markdown
@@ -350,7 +315,7 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
 (use-package! copilot
   :hook (prog-mode . copilot-mode)
   :init
-  (setq copilot-install-dir (expand-file-name "copilot" doom-cache-dir))
+  (setq copilot-install-dir (doom-profile-cache-dir t "copilot"))
   :config
   (defun my/copilot-disable-during-ddskk ()
     "Return non-nil when DDSKK is actively converting."
