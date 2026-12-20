@@ -71,7 +71,10 @@
   '(org-property-value :height 0.8))
 
 (custom-theme-set-faces! 'doom-dracula
-  '(fringe :background "#282A36"))
+  '(fringe :background "#282A36")
+  '(org-drawer :height 0.2)
+  '(org-special-keyword :height 0.8)
+  '(org-property-value :height 0.8))
 
 (when (and (featurep :system 'macos)
            (boundp 'ns-system-appearance))
@@ -281,7 +284,10 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
     (cl-pushnew 'line-height font-lock-extra-managed-props)))
 
 (after! org
-  (setq org-indent-indentation-per-level 0
+  (setq org-fontify-whole-heading-line nil
+        org-hide-emphasis-markers nil
+        org-startup-folded 'showeverything
+        org-indent-indentation-per-level 0
         org-list-indent-offset 0
         org-agenda-include-diary t
         org-export-with-drawers '(not "LOGBOOK" "REVIEW_DATA")
@@ -296,11 +302,13 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
   ;; Exclude drawer trailing newlines from line-height calculation
   (font-lock-add-keywords
    'org-mode
-   `((,my/org-drawer-line-re 1 '(face nil line-height t)))
+   `((,my/org-drawer-line-re 1 '(face nil line-height t) t))
    'append))
 
 (after! org-modern
-  (setq org-modern-list '((?* . "⁇") (?+ . "‼") (?- . "‣"))))
+  (setq org-modern-timestamp nil
+        org-modern-keyword nil
+        org-modern-list '((?* . "⁇") (?+ . "‼") (?- . "‣"))))
 
 ;;
 ;;; Markdown
