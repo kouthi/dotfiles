@@ -1,0 +1,36 @@
+vim9script
+
+# DirectWriteによるフォント描画（日本語が滑らかになる）
+if has('directx')
+    set renderoptions=type:directx
+endif
+
+# フォント設定
+# 2026-12-21 dispatch guifont syntax per GUI platform (Windows, macOS, Linux GTK)
+if has('gui_win32')
+    set guifont=HackGen\ Console\ NF:h12:cSHIFTJIS:qDRAFT
+elseif has('gui_macvim')
+    set guifont=HackGen\ Console\ NF:h14
+elseif has('gui_gtk')
+    set guifont=HackGen\ Console\ NF\ 12
+endif
+
+# 文字幅
+set ambiwidth=single
+# 以下は、HackGen Console NF 用に作ったリストを使用している
+# ・このフォントで半角グリフが割り当てられている記号は、リストには出てこないよ
+# ・HackGen の Console ヴァリアントは、記号類の半角グリフがマシマシなんですよね
+import 'cellwidths/hackgen_console_nf.vim' as hackgen_console_nf
+setcellwidths(hackgen_console_nf.letters + hackgen_console_nf.symbols)
+# フォントが変われば、それに適したsetcellwidths()のリストを作り直す必要がある
+
+# ウィンドウサイズ（メモ帳としての起動サイズを意識）
+set columns=95 lines=48
+
+# T: ツールバー非表示, m: メニューバー非表示, r/L: スクロールバー非表示
+set guioptions-=mrLT
+
+# IMEカーソルカラー制御
+if has('multi_byte_ime')
+    highlight CursorIM guifg=NONE guibg=green
+endif

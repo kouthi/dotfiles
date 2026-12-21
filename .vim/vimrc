@@ -28,7 +28,7 @@
 " :se spell
 " :set {option}^={string}
 " :helpclose
-" :dig
+" :dig, :h digraphs-default
 " TIPS: registers
 " ["] unnamed, refer to most recently used register almost every time
 "     with an exception (see below)
@@ -47,6 +47,10 @@
 "      deletions within one line is ignored, unless the motion used in
 "      the deletion has possibility of exceeding one line (namely %()`/?nN{})
 
+" 2026-12-21 ensure UTF-8 script parsing for multi-byte characters across locales
+set encoding=utf-8
+scriptencoding utf-8
+
 " source $VIMRUNTIME/defaults.vim " just for reference (use 'gf' to jump)
 source $VIMRUNTIME/vimrc_example.vim
 " reset some settings in vimrc_example.vim
@@ -55,12 +59,33 @@ set scrolloff=0
 
 " colorscheme
 syntax on
-set t_Co=256
+" 2026-12-21 set 256 colors on Unix terminals and fall back to xterm2 mouse when SGR is unavailable
+if !has('gui_running') && !has('win32')
+    set t_Co=256
+    if !has('mouse_sgr')
+        set ttymouse=xterm2
+    endif
+endif
 colorscheme apprentice
 hi VertSplit ctermbg=235  ctermfg=238  guibg=#262626 guifg=#444444
 hi Folded gui=bold term=standout ctermbg=DarkGrey ctermfg=black
 hi Pmenu ctermfg=gray ctermbg=black
+" 2026-12-21 restore heading, bold, and italic highlights cleared by newer Apprentice
+hi Title ctermfg=231 guifg=#ffffff
+hi htmlBold term=bold cterm=bold gui=bold
+hi htmlItalic term=italic cterm=italic gui=italic
 let g:markdown_fenced_languages = ['python', 'js=javascript']
+" 2026-12-08 settings for preservim/vim-markdown
+let g:vim_markdown_toc_autofit = 1
+let g:vim_markdown_follow_anchor = 1
+let g:vim_markdown_math = 1
+let g:vim_markdown_strikethrough = 1
+let g:vim_markdown_new_list_item_indent = 2
+" 2026-12-21 wrap markdown highlight autocmd in augroup to prevent duplicates on reload
+augroup markdown_highlight
+    autocmd!
+    autocmd FileType markdown hi mkdLineBreak ctermbg=black ctermfg=gray guibg=black guifg=gray
+augroup END
 
 " misc
 language C
@@ -68,7 +93,7 @@ set nowrap belloff=all
 set showmatch
 set fileencodings=ucs-bom,utf-8,cp932
 set ambiwidth=double
-set listchars+=tab:>-,trail:-
+set listchars+=tab:>-,trail:-,extends:ｱ
 set expandtab tabstop=4 shiftwidth=4 shiftround smarttab smartindent " oracle
 set matchpairs+=<:>
 set virtualedit+=block
@@ -76,54 +101,79 @@ set nrformats+=alpha
 set ignorecase smartcase
 " I know formatoptins set here is overwritten by ftplugin, but I don't have an
 " idea what the clever solution is.
-set textwidth=78 formatoptions-=tc formatoptions+=j
-set ttymouse=xterm2
+set textwidth=90 formatoptions-=tc formatoptions+=jn
+" 2026-12-02 add markdown outline characters to formatlistpat
+"            the pattern follows outline definition of GitHub Flavored Markdown (GFM)
+let &formatlistpat = '^\s*\(\d\+[.)]\s\+\|[-*+]\s\+\)'
 set mouse=a
 behave mswin
 set completeopt=menuone,preview showfulltag pumheight=10
-" 2018-04-18 http://auewe.hatenablog.com/entry/2013/05/14/003610 
+" 2018-04-18 http://auewe.hatenablog.com/entry/2013/05/14/003610
 " set backupdir=~/.vim/backup directory=~/.vim/swap noundofile
 " 2026-11-10 I can't remember why I disabled noundofile...
 set noundofile
-" 2026-01-20 backup/swap will be located based on location of .vimrc
-if isdirectory($HOME . '/.vim/backup')
-    set backupdir^=$HOME/.vim/backup//
+" 2026-12-21 auto-create backup/swap directories under personal runtime directory
+let s:vimdir = !empty($MYVIMDIR)
+    \ ? substitute($MYVIMDIR, '[/\\]$', '', '')
+    \ : (has('win32') ? expand('$HOME/vimfiles') : expand('$HOME/.vim'))
+let s:backupdir = s:vimdir . '/backup'
+let s:swapdir = s:vimdir . '/swap'
+if !isdirectory(s:backupdir)
+    call mkdir(s:backupdir, 'p', 0700)
 endif
-if isdirectory($HOME . '/.vim/swap')
-    set directory^=$HOME/.vim/swap//
+if !isdirectory(s:swapdir)
+    call mkdir(s:swapdir, 'p', 0700)
 endif
-if isdirectory($HOME . '/.config/vim/backup')
-    set backupdir^=$HOME/.config/vim/backup//
-endif
-if isdirectory($HOME . '/.config/vim/swap')
-    set directory^=$HOME/.config/vim/swap//
-endif
+let &backupdir = s:backupdir . '//,' . &backupdir
+let &directory = s:swapdir . '//,' . &directory
+unlet s:vimdir s:backupdir s:swapdir
+
 "set noequalalways " This causes E36 when :cwin. I can't recognize why.
 set foldmethod=syntax
+set foldlevelstart=42
 let g:perl_fold=1
 let g:tex_fold_enabled=1
 
 " mapping
 " In OSX, change the setting of keyboard 'wat insert when press '\'' preference.
 " Otherwise, the following won't work.
-nnoremap \d O<Esc>!!date +\%F<CR>==I
+" nnoremap \d O<Esc>!!date +\%F<CR>==I <- 2026-12-02 Linux-specific
+nnoremap \d O<C-R>=strftime('%Y-%m-%d')<CR><Esc>==I
 nnoremap \t :!ctags -R --c++-kinds=+p --fields=+iaS --extra=+q .<CR>
-" 2022-05-26
+" 2022-05-26 up is a net superior to w, so it should have a shorter key mapping
 cnoreabbrev w up
 cnoreabbrev up w
+" 2026-12-07 avoid a conflicts with my AutoHotkey hotkeys
+" 2026-12-21 guard AutoHotkey keymap overrides for Windows only
+if has('win32')
+    inoremap <C-@> <Nop>
+    inoremap <C-p> <Nop>
+    inoremap <C-n> <Nop>
+endif
 
 " tag
 if v:version >= 800
     set tagcase=smart
 endif
-set path+=./include,/usr/include/**1,/usr/local/include,/usr/local/include/**1
-set tags+=~/.vim/systags
+" 2026-12-02 guard only for linux
+if has('unix')
+    set path+=./include,/usr/include/**1,/usr/local/include,/usr/local/include/**1
+    set tags+=~/.vim/systags
+endif
 
 " filetype
-autocmd BufRead,BufNewFile *.cmake,CMakeLists.txt set filetype=cmake
-autocmd BufRead,BufNewFile *.org set filetype=org
-autocmd BufRead,BufNewFile .tmux.conf set filetype=tmux
-autocmd BufRead,BufNewFile .spacemacs set filetype=lisp
+" 2026-12-21 wrap custom filetype autocmds in augroup to prevent duplicates on reload
+augroup custom_filetypes
+    autocmd!
+    autocmd BufRead,BufNewFile *.cmake,CMakeLists.txt set filetype=cmake
+    autocmd BufRead,BufNewFile *.org set filetype=org
+    autocmd BufRead,BufNewFile .tmux.conf set filetype=tmux
+    autocmd BufRead,BufNewFile .spacemacs set filetype=lisp
+augroup END
+augroup markdown_indent
+    autocmd!
+    autocmd FileType markdown setlocal expandtab tabstop=2 shiftwidth=2
+augroup END
 
 " security
 set nomodeline
