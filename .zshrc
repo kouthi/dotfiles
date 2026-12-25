@@ -69,6 +69,9 @@ darwin*)
     # cf. $brew install coreutils
     alias ls="ls -G"
     MIGEMO_DICT="/opt/homebrew/share/migemo/utf-8/migemo-dict"
+    # 2026-12-26 prefer Homebrew ncurses (keg-only): the old tput in macOS
+    # reports 24 lines to doom, which then opens less needlessly
+    path=(/opt/homebrew/opt/ncurses/bin $path)
     ;;
 linux*)
     alias ls="ls --color"
