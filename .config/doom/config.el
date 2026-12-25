@@ -292,6 +292,12 @@ properties (such as `org-modern' heading bullets: `SKK▼SKK')."
         (mapc #'delete-overlay skk-show-mode-inline-overlays)
         (setq skk-show-mode-inline-overlays nil)))))
 
+(after! evil-org
+  ;; Prevent Doom's insert-state `C-j' (`org-down-element') in `evil-org-mode-map'
+  ;; from shadowing DDSKK's `C-j' (`skk-kakutei' / `skk-insert').
+  (map! :map evil-org-mode-map
+        :i "C-j" nil))
+
 (defun my/skk-enter-insert-state-h ()
   "Enable SKK in latin mode when entering Evil insert state."
   (when (require 'skk nil t)
