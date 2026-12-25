@@ -115,4 +115,4 @@ Windows setup covers **PowerShell 7 (`pwsh`)** and **gVim** with no admin rights
 - **macOS vs. Linux / WSL**:
   - `cmigemo` dictionary paths are selected per OS (`/opt/homebrew/share/migemo/utf-8/migemo-dict` on macOS, `/usr/share/cmigemo/utf-8/migemo-dict` on Linux).
   - `.zshenv` sets Linux/WSL-specific variables (`fcitx` IME variables, `DISPLAY`, `GALLIUM_DRIVER=d3d12`).
-  - Doom Emacs automatically switches between `leuven` (light) and `doom-dracula` (dark) to match macOS appearance.
+  - Doom Emacs automatically switches between `leuven` (light) and `leuven-dark` (dark) to match macOS appearance.

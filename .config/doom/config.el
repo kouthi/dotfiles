@@ -55,13 +55,15 @@
 ;;
 ;;; Themes & macOS Appearance Sync
 
-;; Must be set before `leuven-theme' is loaded.
+;; Must be set before `leuven-theme' and `leuven-dark-theme' are loaded.
 (setq leuven-scale-outline-headlines nil
-      leuven-scale-org-agenda-structure nil)
+      leuven-scale-org-agenda-structure nil
+      leuven-dark-scale-outline-headlines nil
+      leuven-dark-scale-org-agenda-structure nil)
 
 (setq doom-theme
       (if (featurep :system 'macos)
-          '(doom-dracula . leuven)
+          '(leuven-dark . leuven)
         'leuven))
 
 (custom-theme-set-faces! 'leuven
@@ -70,18 +72,30 @@
   '(org-special-keyword :height 0.8)
   '(org-property-value :height 0.8))
 
-(custom-theme-set-faces! 'doom-dracula
-  '(fringe :background "#282A36")
+(custom-theme-set-faces! 'leuven-dark
+  '(fringe :background "#25202a")
   '(org-drawer :height 0.2)
   '(org-special-keyword :height 0.8)
-  '(org-property-value :height 0.8))
+  '(org-property-value :height 0.8)
+  ;; Unlike `leuven', `leuven-dark' lacks `doom-modeline' faces, leaving bright
+  ;; text on its tan mode line.
+  '((doom-modeline-info
+     doom-modeline-warning
+     doom-modeline-urgent
+     doom-modeline-debug
+     doom-modeline-buffer-modified
+     doom-modeline-project-dir
+     doom-modeline-evil-normal-state
+     doom-modeline-evil-insert-state
+     doom-modeline-evil-visual-state)
+    :inherit mode-line-emphasis))
 
 (when (and (featurep :system 'macos)
            (boundp 'ns-system-appearance))
   (defun my/sync-theme-to-macos-appearance (appearance)
     "Sync Doom's active theme to macOS system APPEARANCE (`light' or `dark')."
     (when-let* ((target-theme (pcase appearance
-                                ('dark 'doom-dracula)
+                                ('dark 'leuven-dark)
                                 ('light 'leuven)))
                 ((not (equal custom-enabled-themes (list target-theme)))))
       (mapc #'disable-theme custom-enabled-themes)
