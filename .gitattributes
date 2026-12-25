@@ -1,2 +1,2 @@
-# 2026-12-21 enforce LF line endings for Vim configuration across OSes
-.vim/** text eol=lf
+# Enforce LF line endings for all text files across OSes
+* text=auto eol=lf

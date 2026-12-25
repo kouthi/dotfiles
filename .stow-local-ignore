@@ -1,0 +1,9 @@
+# GNU Stow local ignore list (replaces Stow's default ignore list)
+\.git
+\.gitignore
+\.gitmodules
+\.gitattributes
+\.stow-local-ignore
+^/README.*
+^/LICENSE.*
+^/COPYING
