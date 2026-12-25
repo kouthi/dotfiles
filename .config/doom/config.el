@@ -268,6 +268,30 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
             (setq skk-large-jisyo large-jisyo
                   skk-extra-jisyo-file-list (delete large-jisyo skk-extra-jisyo-file-list))))))))
 
+(after! skk-show-mode
+  (defadvice! my/skk-show-mode-inline-use-display-a (&rest _)
+    "Use overlay `display' instead of `invisible'+`after-string' on non-empty spans.
+Prevents Emacs from rendering `after-string' twice around text with `display'
+properties (such as `org-modern' heading bullets: `SKK▼SKK')."
+    :after #'skk-show-mode-inline-1
+    (when-let* ((ol (car skk-show-mode-inline-overlays))
+                ((overlayp ol))
+                ((overlay-get ol 'invisible))
+                ((< (overlay-start ol) (overlay-end ol)))
+                (str (overlay-get ol 'after-string)))
+      (overlay-put ol 'invisible nil)
+      (overlay-put ol 'after-string nil)
+      (overlay-put ol 'display str)))
+
+  (defadvice! my/skk-show-mode-inline-cleanup-a (fn &rest args)
+    "Ensure inline mode indicator overlays are always cleaned up on quit."
+    :around #'skk-show-mode-inline
+    (unwind-protect
+        (apply fn args)
+      (when (bound-and-true-p skk-show-mode-inline-overlays)
+        (mapc #'delete-overlay skk-show-mode-inline-overlays)
+        (setq skk-show-mode-inline-overlays nil)))))
+
 (defun my/skk-enter-insert-state-h ()
   "Enable SKK in latin mode when entering Evil insert state."
   (when (require 'skk nil t)
