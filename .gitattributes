@@ -1,2 +1,4 @@
-# Enforce LF line endings for all text files across OSes
-* text=auto eol=lf
+# Normalize text files to LF on commit (OS-native EOL on checkout)
+* text=auto
+# Keep LF in working tree for Vim configuration across OSes
+.vim/** text eol=lf
