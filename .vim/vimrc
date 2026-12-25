@@ -66,14 +66,22 @@ if !has('gui_running') && !has('win32')
         set ttymouse=xterm2
     endif
 endif
+function! s:apply_apprentice_overrides() abort
+    hi VertSplit ctermbg=235  ctermfg=238  guibg=#262626 guifg=#444444
+    hi Folded gui=bold term=standout ctermbg=DarkGrey ctermfg=black
+    hi Pmenu ctermfg=gray ctermbg=black
+    " 2026-12-21 restore heading, bold, and italic highlights cleared by newer Apprentice
+    hi Title ctermfg=231 guifg=#ffffff
+    hi htmlBold term=bold cterm=bold gui=bold
+    hi htmlItalic term=italic cterm=italic gui=italic
+    hi mkdLineBreak ctermbg=black ctermfg=gray guibg=black guifg=gray
+endfunction
+
+augroup apprentice_overrides
+    autocmd!
+    autocmd ColorScheme apprentice call s:apply_apprentice_overrides()
+augroup END
 colorscheme apprentice
-hi VertSplit ctermbg=235  ctermfg=238  guibg=#262626 guifg=#444444
-hi Folded gui=bold term=standout ctermbg=DarkGrey ctermfg=black
-hi Pmenu ctermfg=gray ctermbg=black
-" 2026-12-21 restore heading, bold, and italic highlights cleared by newer Apprentice
-hi Title ctermfg=231 guifg=#ffffff
-hi htmlBold term=bold cterm=bold gui=bold
-hi htmlItalic term=italic cterm=italic gui=italic
 let g:markdown_fenced_languages = ['python', 'js=javascript']
 " 2026-12-08 settings for preservim/vim-markdown
 let g:vim_markdown_toc_autofit = 1
@@ -113,9 +121,7 @@ set completeopt=menuone,preview showfulltag pumheight=10
 " 2026-11-10 I can't remember why I disabled noundofile...
 set noundofile
 " 2026-12-21 auto-create backup/swap directories under personal runtime directory
-let s:vimdir = !empty($MYVIMDIR)
-    \ ? substitute($MYVIMDIR, '[/\\]$', '', '')
-    \ : (has('win32') ? expand('$HOME/vimfiles') : expand('$HOME/.vim'))
+let s:vimdir = has('win32') ? expand('$HOME/vimfiles') : expand('$HOME/.vim')
 let s:backupdir = s:vimdir . '/backup'
 let s:swapdir = s:vimdir . '/swap'
 if !isdirectory(s:backupdir)
