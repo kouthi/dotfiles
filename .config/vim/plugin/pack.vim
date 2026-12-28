@@ -1,248 +1,257 @@
-" Declarative async manager for Vim native packages (:PackSync / :PackUpdate)
+vim9script noclear
+# Declarative parallel async manager for Vim native packages (:PackSync / :PackUpdate)
 if exists('g:loaded_dotfiles_pack')
     finish
 endif
-let g:loaded_dotfiles_pack = 1
+g:loaded_dotfiles_pack = 1
 
-let s:packages = [
-    \ {'vendor': 'romainl',   'name': 'Apprentice',      'url': 'https://github.com/romainl/Apprentice.git'},
-    \ {'vendor': 'github',    'name': 'copilot.vim',     'url': 'https://github.com/github/copilot.vim.git',
-    \  'cond': {-> has('patch-9.0.185') && executable('node')},
-    \  'cond_desc': 'Vim 9.0.0185+ and node'},
-    \ {'vendor': 'godlygeek', 'name': 'tabular',         'url': 'https://github.com/godlygeek/tabular.git'},
-    \ {'vendor': 'preservim', 'name': 'vim-markdown',    'url': 'https://github.com/preservim/vim-markdown.git'},
-    \ {'vendor': 'tpope',     'name': 'vim-repeat',      'url': 'https://github.com/tpope/vim-repeat.git'},
-    \ {'vendor': 'tpope',     'name': 'vim-speeddating', 'url': 'https://github.com/tpope/vim-speeddating.git'},
-    \ {'vendor': 'tpope',     'name': 'vim-surround',    'url': 'https://github.com/tpope/vim-surround.git'},
-    \ ]
+const PACK_ROOT: string = expand('<sfile>:p:h:h') .. '/pack'
 
-let s:state = {}
+const PACKAGES: list<dict<any>> = [
+    {repo: 'romainl/Apprentice'},
+    {
+        repo: 'github/copilot.vim',
+        cond: () => has('patch-9.0.185') && executable('node') == 1,
+        cond_desc: 'Vim 9.0.0185+ and node',
+    },
+    {repo: 'godlygeek/tabular'},
+    {repo: 'preservim/vim-markdown'},
+    {repo: 'tpope/vim-repeat'},
+    {repo: 'tpope/vim-speeddating'},
+    {repo: 'tpope/vim-surround'},
+]
 
-function! s:vimdir() abort
-    return expand('<sfile>:p:h:h')
-endfunction
+var running: bool = false
+var pending: number = 0
+var failed: bool = false
+var any_changed: bool = false
+var run_label: string = ''
 
-function! s:remove_dir(path) abort
-    call delete(a:path, 'rf')
-    if isdirectory(a:path) && has('win32')
-        let l:winpath = substitute(a:path, '/', '\', 'g')
-        call system(['cmd', '/c', 'attrib', '-R', '-H', '-S', '/S', '/D', l:winpath . '\*'])
-        call delete(a:path, 'rf')
-        if isdirectory(a:path)
-            call system(['cmd', '/c', 'rmdir', '/S', '/Q', l:winpath])
+def LogError(msg: string)
+    echohl ErrorMsg
+    echom msg
+    echohl None
+enddef
+
+def RemoveDir(path: string): bool
+    delete(path, 'rf')
+    if isdirectory(path) && has('win32')
+        const winpath = substitute(path, '/', '\', 'g')
+        system(['cmd', '/c', 'attrib', '-R', '-H', '-S', '/S', '/D', winpath .. '\*'])
+        delete(path, 'rf')
+        if isdirectory(path)
+            system(['cmd', '/c', 'rmdir', '/S', '/Q', winpath])
         endif
     endif
-    return !isdirectory(a:path)
-endfunction
+    return !isdirectory(path)
+enddef
 
-function! s:prune(pack_root, enabled_map, label) abort
-    if !isdirectory(a:pack_root)
+def Prune(pack_root: string, enabled_map: dict<bool>, label: string): number
+    if !isdirectory(pack_root)
         return 0
     endif
 
-    let l:removed = 0
-    for l:vendor_dir in glob(a:pack_root . '/*', 1, 1)
-        if !isdirectory(l:vendor_dir)
+    var removed = 0
+    for vendor_dir in glob(pack_root .. '/*', 1, 1)
+        if !isdirectory(vendor_dir)
             continue
         endif
-        let l:vendor = fnamemodify(l:vendor_dir, ':t')
-        let l:start_dir = l:vendor_dir . '/start'
-        if isdirectory(l:start_dir)
-            for l:pkg_dir in glob(l:start_dir . '/*', 1, 1)
-                if !isdirectory(l:pkg_dir)
+        const vendor = fnamemodify(vendor_dir, ':t')
+        const start_dir = vendor_dir .. '/start'
+        if isdirectory(start_dir)
+            for pkg_dir in glob(start_dir .. '/*', 1, 1)
+                if !isdirectory(pkg_dir)
                     continue
                 endif
-                let l:key = l:vendor . '/' . fnamemodify(l:pkg_dir, ':t')
-                if !has_key(a:enabled_map, l:key)
-                    if !s:remove_dir(l:pkg_dir)
-                        echoerr printf('[%s] Failed to remove %s', a:label, l:key)
+                const key = vendor .. '/' .. fnamemodify(pkg_dir, ':t')
+                if !has_key(enabled_map, key)
+                    if !RemoveDir(pkg_dir)
+                        LogError(printf('[%s] Failed to remove %s', label, key))
                         return -1
                     endif
-                    echom printf('[%s] Removed %s', a:label, l:key)
-                    let l:removed = 1
+                    echom printf('[%s] Removed %s', label, key)
+                    removed = 1
                 endif
             endfor
-            call delete(l:start_dir, 'd')
+            delete(start_dir, 'd')
         endif
-        call delete(l:vendor_dir, 'd')
+        delete(vendor_dir, 'd')
     endfor
 
-    return l:removed
-endfunction
+    return removed
+enddef
 
-function! s:finish(failed) abort
-    let l:label = s:state.label
-    let l:any_changed = s:state.any_changed
-    let s:state = {}
+def Finish()
+    const label = run_label
+    const changed = any_changed
+    const had_error = failed
+    running = false
+    pending = 0
+    failed = false
+    any_changed = false
+    run_label = ''
 
-    if a:failed
+    if had_error
         return
     endif
 
-    if l:any_changed
+    if changed
         packloadall!
         if !exists('g:colors_name')
             silent! colorscheme apprentice
         endif
     endif
-    echom printf('[%s] Done.', l:label)
-endfunction
+    echom printf('[%s] Done.', label)
+enddef
 
-function! s:on_task_complete() abort
-    let l:task = s:state.current
-    if l:task.exit_status != 0
-        let l:msg = trim(join(l:task.output, "\n"))
-        echoerr printf('[%s] git %s failed for %s: %s', s:state.label, l:task.op, l:task.id, l:msg)
-        call s:finish(1)
-        return
+def StartTask(task: dict<any>)
+    var output: list<string> = []
+    var closed = false
+    var exited = false
+    var status = 0
+    var finalized = false
+
+    var Finalize = () => {
+        if finalized || !closed || !exited
+            return
+        endif
+        finalized = true
+        if status != 0
+            const msg = trim(join(output, "\n"))
+            LogError(printf('[%s] git %s failed for %s: %s', run_label, task.op, task.id, msg))
+            failed = true
+        else
+            any_changed = true
+            const docdir = task.target .. '/doc'
+            if isdirectory(docdir)
+                execute 'helptags ' .. fnameescape(docdir)
+            endif
+        endif
+        pending -= 1
+        if pending <= 0
+            Finish()
+        endif
+    }
+
+    if task.op ==# 'clone' && !isdirectory(task.parent)
+        mkdir(task.parent, 'p', 0755)
     endif
 
-    let s:state.any_changed = 1
-    let l:docdir = l:task.target . '/doc'
-    if isdirectory(l:docdir)
-        execute 'helptags ' . fnameescape(l:docdir)
-    endif
-    call s:run_next()
-endfunction
-
-function! s:on_out(channel, msg) abort
-    if !empty(s:state) && has_key(s:state, 'current')
-        call add(s:state.current.output, a:msg)
-    endif
-endfunction
-
-function! s:on_close(channel) abort
-    if !empty(s:state) && has_key(s:state, 'current')
-        let s:state.current.closed = 1
-        if s:state.current.exited
-            call s:on_task_complete()
+    echom printf('[%s] %s %s ...', run_label, task.op ==# 'clone' ? 'Cloning' : 'Updating', task.id)
+    const job = job_start(task.cmd, {
+        err_io: 'out',
+        mode: 'nl',
+        out_cb: (_ch, msg) => {
+            add(output, msg)
+        },
+        close_cb: (_ch) => {
+            closed = true
+            Finalize()
+        },
+        exit_cb: (_job, code) => {
+            status = code
+            exited = true
+            Finalize()
+        },
+    })
+    if job_status(job) ==# 'fail'
+        LogError(printf('[%s] Failed to start git %s for %s', run_label, task.op, task.id))
+        failed = true
+        pending -= 1
+        if pending <= 0
+            Finish()
         endif
     endif
-endfunction
+enddef
 
-function! s:on_exit(job, status) abort
-    if !empty(s:state) && has_key(s:state, 'current')
-        let s:state.current.exit_status = a:status
-        let s:state.current.exited = 1
-        if s:state.current.closed
-            call s:on_task_complete()
-        endif
-    endif
-endfunction
+def Sync(update: bool, sync_wait: bool)
+    const label = update ? 'PackUpdate' : 'PackSync'
 
-function! s:run_next() abort
-    if empty(s:state.queue)
-        call s:finish(0)
-        return
-    endif
-
-    let l:task = remove(s:state.queue, 0)
-    let l:task.output = []
-    let l:task.exited = 0
-    let l:task.closed = 0
-    let l:task.exit_status = 0
-    let s:state.current = l:task
-
-    if l:task.op ==# 'clone' && !isdirectory(l:task.parent)
-        call mkdir(l:task.parent, 'p', 0755)
-    endif
-
-    echom printf('[%s] %s %s ...', s:state.label, l:task.op ==# 'clone' ? 'Cloning' : 'Updating', l:task.id)
-    let l:job = job_start(l:task.cmd, {
-        \ 'err_io': 'out',
-        \ 'mode': 'nl',
-        \ 'out_cb': function('s:on_out'),
-        \ 'close_cb': function('s:on_close'),
-        \ 'exit_cb': function('s:on_exit'),
-        \ })
-    if job_status(l:job) ==# 'fail'
-        echoerr printf('[%s] Failed to start git %s for %s', s:state.label, l:task.op, l:task.id)
-        call s:finish(1)
-    endif
-endfunction
-
-function! s:sync(update, sync_wait) abort
-    let l:label = a:update ? 'PackUpdate' : 'PackSync'
-
-    if !empty(s:state)
-        echom printf('[%s] Already running (%s).', l:label, s:state.label)
+    if running
+        echom printf('[%s] Already running (%s).', label, run_label)
         return
     endif
 
     if !executable('git')
-        echoerr l:label . ': git executable not found in PATH'
+        LogError(label .. ': git executable not found in PATH')
         return
     endif
 
     if !has('job')
-        echoerr l:label . ': Vim job support (+job) is required for async package sync'
+        LogError(label .. ': Vim job support (+job) is required for async package sync')
         return
     endif
 
-    let l:pack_root = s:vimdir() . '/pack'
-    let l:enabled = []
-    let l:enabled_map = {}
+    var enabled: list<dict<any>> = []
+    var enabled_map: dict<bool> = {}
 
-    for l:pkg in s:packages
-        let l:id = l:pkg.vendor . '/' . l:pkg.name
-        if has_key(l:pkg, 'cond') && !l:pkg.cond()
-            let l:reason = has_key(l:pkg, 'cond_desc') ? ' (requires ' . l:pkg.cond_desc . ')' : ''
-            echom printf('[%s] Skipping %s%s', l:label, l:id, l:reason)
+    for pkg in PACKAGES
+        if has_key(pkg, 'cond') && !pkg.cond()
+            const reason = has_key(pkg, 'cond_desc') ? ' (requires ' .. pkg.cond_desc .. ')' : ''
+            echom printf('[%s] Skipping %s%s', label, pkg.repo, reason)
             continue
         endif
-        call add(l:enabled, l:pkg)
-        let l:enabled_map[l:id] = 1
+        add(enabled, pkg)
+        enabled_map[pkg.repo] = true
     endfor
 
-    let l:prune_result = s:prune(l:pack_root, l:enabled_map, l:label)
-    if l:prune_result < 0
+    const prune_result = Prune(PACK_ROOT, enabled_map, label)
+    if prune_result < 0
         return
     endif
 
-    let l:queue = []
-    for l:pkg in l:enabled
-        let l:id = l:pkg.vendor . '/' . l:pkg.name
-        let l:parent = l:pack_root . '/' . l:pkg.vendor . '/start'
-        let l:target = l:parent . '/' . l:pkg.name
+    var queue: list<dict<any>> = []
+    for pkg in enabled
+        const parts = split(pkg.repo, '/')
+        const parent = PACK_ROOT .. '/' .. parts[0] .. '/start'
+        const target = parent .. '/' .. parts[1]
+        const url = 'https://github.com/' .. pkg.repo .. '.git'
 
-        if !isdirectory(l:target)
-            call add(l:queue, {
-                \ 'op': 'clone',
-                \ 'cmd': ['git', 'clone', '--depth', '1', l:pkg.url, l:target],
-                \ 'parent': l:parent,
-                \ 'target': l:target,
-                \ 'id': l:id,
-                \ })
-        elseif a:update
-            call add(l:queue, {
-                \ 'op': 'pull',
-                \ 'cmd': ['git', '-C', l:target, 'pull', '--ff-only'],
-                \ 'parent': l:parent,
-                \ 'target': l:target,
-                \ 'id': l:id,
-                \ })
+        if !isdirectory(target)
+            add(queue, {
+                op: 'clone',
+                cmd: ['git', 'clone', '--depth', '1', url, target],
+                parent: parent,
+                target: target,
+                id: pkg.repo,
+            })
+        elseif update
+            add(queue, {
+                op: 'pull',
+                cmd: ['git', '-C', target, 'pull', '--ff-only'],
+                parent: parent,
+                target: target,
+                id: pkg.repo,
+            })
         else
-            let l:docdir = l:target . '/doc'
-            if isdirectory(l:docdir) && !filereadable(l:docdir . '/tags')
-                execute 'helptags ' . fnameescape(l:docdir)
+            const docdir = target .. '/doc'
+            if isdirectory(docdir) && !filereadable(docdir .. '/tags')
+                execute 'helptags ' .. fnameescape(docdir)
             endif
         endif
     endfor
 
-    let s:state = {
-        \ 'label': l:label,
-        \ 'queue': l:queue,
-        \ 'any_changed': l:prune_result > 0 ? 1 : 0,
-        \ }
+    run_label = label
+    any_changed = prune_result > 0
+    failed = false
 
-    call s:run_next()
+    if empty(queue)
+        Finish()
+        return
+    endif
 
-    if a:sync_wait
-        while !empty(s:state)
+    running = true
+    pending = len(queue)
+    for task in queue
+        StartTask(task)
+    endfor
+
+    if sync_wait
+        while running
             sleep 50m
         endwhile
     endif
-endfunction
+enddef
 
-command! -bang PackSync   call s:sync(0, <bang>0)
-command! -bang PackUpdate call s:sync(1, <bang>0)
+command! -bang PackSync   Sync(false, '<bang>' ==# '!')
+command! -bang PackUpdate Sync(true, '<bang>' ==# '!')
