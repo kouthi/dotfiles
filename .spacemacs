@@ -98,6 +98,12 @@ before layer configuration.
 It should only modify the values of Spacemacs settings."
   ;; This setq-default sexp is an exhaustive list of all the supported
   ;; spacemacs settings.
+  (add-to-list 'load-path
+               (expand-file-name "emacs-common"
+                                 (or (getenv "XDG_CONFIG_HOME")
+                                     (expand-file-name "~/.config"))))
+  (require 'my-core)
+  (require 'my-ui)
   (setq-default
    ;; Maximum allowed time in seconds to contact an ELPA repository.
    ;; (default 5)
@@ -244,11 +250,8 @@ It should only modify the values of Spacemacs settings."
    ;; a non-negative integer (pixel size), or a floating-point (point size).
    ;; Point size is recommended, because it's device independent. (default 10.0)
    dotspacemacs-default-font
-   `("HackGen Console NF"
-     :size ,(if (and (eq system-type 'gnu/linux)
-                     (string-match-p "L" (system-name)))
-                18
-              16)
+   `(,my/font-family
+     :size ,my/font-size
      :weight normal
      :width normal)
 
@@ -587,11 +590,7 @@ This function is called immediately after `dotspacemacs/init', before layer
 configuration.
 It is mostly for variables that should be set before packages are loaded.
 If you are unsure, try setting them in `dotspacemacs/user-config' first."
-  (setq leuven-scale-outline-headlines nil
-        leuven-scale-org-agenda-structure nil)
-  (when (and (eq system-type 'gnu/linux) (getenv "WSLENV"))
-    (add-to-list 'default-frame-alist '(width . 95))
-    (add-to-list 'default-frame-alist '(height . 56)))
+  (require 'my-ui)
   (setq theming-modifications
         '((leuven
            (fringe :background "white")
@@ -613,10 +612,17 @@ This function is called at the very end of Spacemacs startup, after layer
 configuration.
 Put your configuration code here, except for variables that should be set
 before packages are loaded."
+  ;; Shared pure-Elisp modules
+  (mapc #'require
+        '(my-core
+          my-evil
+          my-japanese
+          my-spell
+          my-org
+          my-markdown
+          my-copilot))
+
   ;; General
-  (setq-default fill-column 90)
-  (setq select-enable-clipboard nil
-        calendar-week-start-day 1)
   (global-hl-line-mode -1)
 
   ;; macOS appearance theme sync
@@ -651,15 +657,7 @@ before packages are loaded."
 
   ;; Japanese font
   (spacemacs|do-after-display-system-init
-    (when (find-font (font-spec :family "Migu 1M"))
-      (set-fontset-font nil 'japanese-jisx0208 (font-spec :family "Migu 1M")))
-    (when (find-font (font-spec :family "HackGen Console NF"))
-      (set-fontset-font nil '(#x3000 . #x3000) (font-spec :family "HackGen Console NF"))))
-
-  ;; Evil
-  (setq evil-insert-state-cursor '("chartreuse1" box))
-  (define-key evil-normal-state-map (kbd "C-a") #'evil-numbers/inc-at-pt)
-  (define-key evil-normal-state-map (kbd "C-x") #'evil-numbers/dec-at-pt)
+    (my/setup-japanese-fonts))
 
   ;; Helm & Migemo
   (when (and (eq system-type 'darwin)
@@ -676,109 +674,21 @@ before packages are loaded."
     (with-eval-after-load 'helm-locate
       (setq helm-locate-command "locate %s -e -A --regex %s")))
 
-  (defun helm-do-ag-onedrive ()
-    "Search in ~/onedrive using `helm-do-ag'."
-    (interactive)
-    (helm-do-ag "~/onedrive"))
-
-  ;; Spell checking
-  (setq ispell-local-dictionary-alist
-        '((nil "[a-zA-Z]" "[^a-zA-Z]" "'" t ("-d" "en" "--encoding=utf-8") nil utf-8)))
-
-  (defvar-local my/flyspell--orig-predicate nil)
-  (defun my/flyspell-check-word-p ()
-    "Skip words shorter than 3 chars while preserving mode-specific predicate."
-    (and (or (null my/flyspell--orig-predicate)
-             (funcall my/flyspell--orig-predicate))
-         (let ((word (thing-at-point 'word t)))
-           (and word (>= (length word) 3)))))
-  (defun my/flyspell-setup-predicate ()
-    "Install `my/flyspell-check-word-p' without clobbering existing predicate."
-    (unless (eq flyspell-generic-check-word-predicate #'my/flyspell-check-word-p)
-      (setq-local my/flyspell--orig-predicate flyspell-generic-check-word-predicate
-                  flyspell-generic-check-word-predicate #'my/flyspell-check-word-p)))
-  (add-hook 'flyspell-mode-hook #'my/flyspell-setup-predicate)
-
-  ;; DDSKK
-  (setq default-input-method "japanese-skk"
-        skk-j-mode-function-key-usage 'conversion)
-
-  (defun my/skk-enter-insert-state ()
-    "Enable SKK in latin mode when entering Evil insert state."
-    (when (require 'skk nil t)
-      (skk-latin-mode-on)))
-
-  (defun my/skk-exit-insert-state ()
-    "Disable SKK when exiting Evil insert state."
-    (when (bound-and-true-p skk-mode)
-      (skk-mode -1)))
-
-  (add-hook 'evil-insert-state-entry-hook #'my/skk-enter-insert-state)
-  (add-hook 'evil-insert-state-exit-hook #'my/skk-exit-insert-state)
-
-  ;; Org
-  (setq org-directory "~/onedrive"
-        org-default-notes-file (expand-file-name "capture.org" org-directory)
-        org-agenda-files (list org-directory))
-
-  (defconst my/org-drawer-line-re
-    "^[ \t]*:[[:alnum:]_@#%+-]+:.*\\(\n\\)"
-    "Matches drawer/property lines such as :PROPERTIES:, :DATE: ..., :END:.")
-
-  (defun my/org-mode-setup ()
-    "Buffer-local customizations for `org-mode'."
-    (setq-local evil-auto-indent nil)
-    (make-local-variable 'font-lock-extra-managed-props)
-    (cl-pushnew 'line-height font-lock-extra-managed-props))
-  (add-hook 'org-mode-hook #'my/org-mode-setup)
-
+  ;; Org (Spacemacs-specific)
   (with-eval-after-load 'org
     (setq org-startup-indented t
-          org-indent-indentation-per-level 0
-          org-list-indent-offset 0
-          org-agenda-include-diary t
           org-preview-latex-image-directory "/tmp/"
           org-use-sub-superscripts "{}"
-          org-export-with-drawers '(not "LOGBOOK" "REVIEW_DATA")
           org-hide-leading-stars t
-          org-list-allow-alphabetical t
-          org-capture-templates
-          (mapcar (lambda (template)
-                    (list (car template) (cadr template) 'entry
-                          (list 'file+headline "" (caddr template))
-                          "* %T %?" :prepend t :empty-lines 1 :kill-buffer t))
-                  '(("j" "Note: note-takings to facilitate knowledge build-up process" "Note")
-                    ("k" "Tips: how-to techniques, don't wanna forget, seriously" "Tips")
-                    ("l" "Idea: fleeting thoughts, let's make them happen someday" "Idea"))))
-    ;; Exclude drawer trailing newlines from line-height calculation
-    (font-lock-add-keywords
-     'org-mode
-     `((,my/org-drawer-line-re 1 '(face nil line-height t)))
-     'append))
+          org-list-allow-alphabetical t))
 
   (with-eval-after-load 'org-superstar
     (setq org-superstar-item-bullet-alist '((?* . ?⁇) (?+ . ?‼) (?- . ?‣))))
 
-  ;; Markdown
-  (setq markdown-enable-math t
-        markdown-indent-on-enter nil)
-
-  ;; Copilot
-  (defun my/copilot-disable-during-ddskk ()
-    "Return non-nil when DDSKK is actively converting."
-    (and (boundp 'skk-henkan-mode)
-         (memq skk-henkan-mode '(on active))))
-
-  (add-hook 'prog-mode-hook #'copilot-mode)
-  (with-eval-after-load 'copilot
-    (define-key copilot-completion-map (kbd "<tab>") #'copilot-accept-completion)
-    (define-key copilot-completion-map (kbd "TAB") #'copilot-accept-completion)
-    (define-key copilot-completion-map (kbd "C-<tab>") #'copilot-accept-completion-by-word)
-    (define-key copilot-completion-map (kbd "C-TAB") #'copilot-accept-completion-by-word)
-    (define-key copilot-completion-map (kbd "M-n") #'copilot-next-completion)
-    (define-key copilot-completion-map (kbd "M-p") #'copilot-previous-completion)
-    (add-to-list 'copilot-disable-predicates #'my/copilot-disable-during-ddskk)
-    (add-to-list 'copilot-disable-display-predicates #'my/copilot-disable-during-ddskk))
+  ;; Machine-local overrides
+  (let ((local-file (expand-file-name "~/.spacemacs.local.el")))
+    (when (file-exists-p local-file)
+      (load local-file 'noerror 'nomessage)))
   )
 
 

@@ -9,3 +9,5 @@
 .config/git/config.local
 .config/tmux/local.conf
 .config/vim/local.vim
+.config/emacs-common/local.el
+.config/doom/local.el
