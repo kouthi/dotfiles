@@ -31,13 +31,16 @@ function rprompt-git-current-branch {
     [[ "$PWD" =~ '/(\.git|lnk)(/.*)?$' ]] && return
     name=$(git symbolic-ref --short HEAD 2>/dev/null)
     [[ -z $name ]] && return
-    st=$(git status 2>/dev/null)
-    case "$st" in
-        *"nothing to commit"*)    color=${fg[green]} ;;
-        *"Untracked files"*)      color=${fg[red]} ;;
-        *"Changes to be commit"*) color=${fg[blue]} ;;
-        *)                        color=${fg[yellow]} ;;
-    esac
+    st=$(git status --porcelain 2>/dev/null)
+    if [[ -z $st ]]; then
+        color=${fg[green]}
+    elif [[ $st == ($'?? '*|*$'\n?? '*) ]]; then
+        color=${fg[red]}
+    elif [[ $st =~ '(^|'$'\n'')[MADRC]' ]]; then
+        color=${fg[blue]}
+    else
+        color=${fg[yellow]}
+    fi
     echo "%{$color%}$name%{$reset_color%} "
 }
 RPROMPT='[`rprompt-git-current-branch`%~]'
@@ -98,8 +101,10 @@ mrg() {
         echo "mrg: unsupported OS: ${OSTYPE}" >&2
         return 1
     fi
-    cmigemo -q -d "${MIGEMO_DICT}" -w "$1" | xargs rg -p -g '*.txt' -g '*.md' -g '*.org' | less -R
-    # cmigemo -q -d /usr/share/cmigemo/utf-8/migemo-dict -w $1 | xargs rg --glob '!*.html' --glob '!*.css'
+    local pattern
+    pattern=$(cmigemo -q -d "${MIGEMO_DICT}" -w "$1") || return 1
+    [[ -z "${pattern}" ]] && return 1
+    rg -p -g '*.txt' -g '*.md' -g '*.org' -e "${pattern}" | less -R
 }
 
 # 2024-02-03 color setting for WinTerminal/Alacritty
@@ -109,6 +114,4 @@ export COLORTERM=truecolor
 (( $+commands[fzf] )) && source <(fzf --zsh)
 export FZF_DEFAULT_OPTS='--layout=reverse --info=inline-right'
 
-
-# Added by Antigravity CLI installer
-export PATH="/home/kkobayas/.local/bin:$PATH"
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

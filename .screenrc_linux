@@ -1,7 +1,2 @@
 source ~/.screenrc_common
 termcapinfo xterm*           "Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm"
-# termcapinfo xterm           "Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm"
-# termcapinfo xterm-color     "Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm"
-# termcapinfo xterm-256color  "Co#256:AB=\E[48;5;%dm:AF=\E[38;5;%dm"
-# termcapinfo xterm|kterm|kterm-color 'hs:ts=\E]2;:fs=\007:ds=\E]0;screen\007'
-# termcapinfo xterm* 'hs:ts=\E]0;:fs=\007:ds=\E]0;\007'
