@@ -34,7 +34,7 @@ function rprompt-git-current-branch {
     st=$(git status --porcelain 2>/dev/null)
     if [[ -z $st ]]; then
         color=${fg[green]}
-    elif [[ $st == ($'?? '*|*$'\n?? '*) ]]; then
+    elif [[ $st =~ '(^|'$'\n'')\?\? ' ]]; then
         color=${fg[red]}
     elif [[ $st =~ '(^|'$'\n'')[MADRC]' ]]; then
         color=${fg[blue]}
@@ -90,9 +90,10 @@ if [ -d $HOME/g4home ]; then
 	}
 fi
 
-# 2022-02-08 chemacs aliases
-alias space="emacs --init-directory $HOME/.config/chemacs/spacemacs"
-alias dmacs="emacs --init-directory $HOME/.config/chemacs/doom-emacs"
+# Emacs profiles (Emacs 29+ --init-directory)
+alias dmacs="emacs --init-directory $HOME/.local/share/doom-emacs"
+alias space="emacs --init-directory $HOME/.local/share/spacemacs"
+alias vmacs="emacs --init-directory $HOME/.local/share/vanilla"
 
 # 2022-09-29 ripgrep with cmigemo
 # 2023-05-08 strict files to text documents
