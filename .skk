@@ -1,23 +1,31 @@
 ;;; -*- lexical-binding: t; -*-
-;(require 'skk-study)
-;(require 'skk-tankan)
-;(require 'skk-gadget)
-;(require 'ccc)
+
 (require 'skk-hint)
-(setq skk-show-annotation t)
-(setq skk-use-color-cursor t)
-(setq skk-indicator-use-cursor-color nil)
-(setq skk-show-mode-show t)
-(setq skk-extra-jisyo-file-list
-    (list   (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.L")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.assoc")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.edict")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.fullname")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.geo")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.jinmei")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.law")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.lisp")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.office.zipcode")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.propernoun")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.station")
-            (concat user-emacs-directory "private/skk-get-jisyo/SKK-JISYO.zipcode")))
+
+(setq skk-show-annotation t
+      skk-use-color-cursor t
+      skk-indicator-use-cursor-color nil
+      skk-show-mode-show t)
+
+(let* ((xdg-data (or (getenv "XDG_DATA_HOME")
+                     (expand-file-name "~/.local/share")))
+       (jisyo-dir (expand-file-name "skk" xdg-data))
+       (large-jisyo (expand-file-name "SKK-JISYO.L" jisyo-dir)))
+  (when (file-exists-p large-jisyo)
+    (setq skk-large-jisyo large-jisyo))
+  (setq skk-extra-jisyo-file-list
+        (delq nil
+              (mapcar (lambda (name)
+                        (let ((path (expand-file-name name jisyo-dir)))
+                          (and (file-exists-p path) path)))
+                      '("SKK-JISYO.assoc"
+                        "SKK-JISYO.edict"
+                        "SKK-JISYO.fullname"
+                        "SKK-JISYO.geo"
+                        "SKK-JISYO.jinmei"
+                        "SKK-JISYO.law"
+                        "SKK-JISYO.lisp"
+                        "SKK-JISYO.office.zipcode"
+                        "SKK-JISYO.propernoun"
+                        "SKK-JISYO.station"
+                        "SKK-JISYO.zipcode")))))

@@ -246,28 +246,6 @@ exec mdfind \"${opts[@]}\" \"${(j: && :)terms}\""
 (setq default-input-method "japanese-skk"
       skk-j-mode-function-key-usage 'conversion)
 
-(after! skk
-  (defadvice! my/skk-fix-extra-jisyo-paths-a (&rest _)
-    "Resolve missing SKK dictionary paths under Spacemacs's skk-get-jisyo dir."
-    :before #'skk-adjust-user-option
-    (let ((fallback-dir (expand-file-name "~/.config/chemacs/spacemacs/private/skk-get-jisyo/")))
-      (when (file-directory-p fallback-dir)
-        (when (boundp 'skk-extra-jisyo-file-list)
-          (setq skk-extra-jisyo-file-list
-                (mapcar (lambda (path)
-                          (if (and (stringp path) (not (file-exists-p path)))
-                              (let ((candidate (expand-file-name (file-name-nondirectory path)
-                                                                 fallback-dir)))
-                                (if (file-exists-p candidate) candidate path))
-                            path))
-                        skk-extra-jisyo-file-list)))
-        (let ((large-jisyo (expand-file-name "SKK-JISYO.L" fallback-dir)))
-          (when (and (or (not (stringp skk-large-jisyo))
-                         (not (file-exists-p skk-large-jisyo)))
-                     (file-exists-p large-jisyo))
-            (setq skk-large-jisyo large-jisyo
-                  skk-extra-jisyo-file-list (delete large-jisyo skk-extra-jisyo-file-list))))))))
-
 (after! skk-show-mode
   (defadvice! my/skk-show-mode-inline-use-display-a (&rest _)
     "Use overlay `display' instead of `invisible'+`after-string' on non-empty spans.
