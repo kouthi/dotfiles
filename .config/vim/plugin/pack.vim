@@ -19,7 +19,7 @@ let s:packages = [
 let s:state = {}
 
 function! s:vimdir() abort
-    return has('win32') ? expand('$HOME/vimfiles') : expand('$HOME/.vim')
+    return expand('<sfile>:p:h:h')
 endfunction
 
 function! s:remove_dir(path) abort

@@ -121,7 +121,7 @@ set completeopt=menuone,preview showfulltag pumheight=10
 " 2026-11-10 I can't remember why I disabled noundofile...
 set noundofile
 " 2026-12-21 auto-create backup/swap directories under personal runtime directory
-let s:vimdir = has('win32') ? expand('$HOME/vimfiles') : expand('$HOME/.vim')
+let s:vimdir = expand('<sfile>:p:h')
 let s:backupdir = s:vimdir . '/backup'
 let s:swapdir = s:vimdir . '/swap'
 if !isdirectory(s:backupdir)
@@ -164,7 +164,7 @@ endif
 " 2026-12-02 guard only for linux
 if has('unix')
     set path+=./include,/usr/include/**1,/usr/local/include,/usr/local/include/**1
-    set tags+=~/.vim/systags
+    execute 'set tags+=' . fnameescape(expand('<sfile>:p:h') . '/systags')
 endif
 
 " filetype

@@ -1,10 +1,11 @@
-# 2026-12-21 ignore local Vim runtime state and native packages managed by :PackSync
-.vim/backup/
-.vim/swap/
-.vim/pack/
-.vim/.netrwhist
-.vim/systags
+# Local Vim runtime state and native packages managed by :PackSync
+.config/vim/backup/
+.config/vim/swap/
+.config/vim/pack/
+.config/vim/.netrwhist
+.config/vim/systags
 
 # Machine-local overrides inside Stow-folded directories
 .config/git/config.local
 .config/tmux/local.conf
+.config/vim/local.vim

@@ -1,4 +1,4 @@
 # Normalize text files to LF on commit (OS-native EOL on checkout)
 * text=auto
 # Keep LF in working tree for Vim configuration across OSes
-.vim/** text eol=lf
+.config/vim/** text eol=lf
