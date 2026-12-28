@@ -1,11 +1,13 @@
 # This is Git's per-user configuration file.
 [init]
-    defaultBranch = main
+	defaultBranch = main
 [core]
 	autocrlf = input
-    quotepath = false
+	quotepath = false
 [user]
 	name = kouthi
 	email = kouthi@users.noreply.github.com
 [alias]
 	co = checkout
+[include]
+	path = config.local

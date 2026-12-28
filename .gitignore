@@ -4,3 +4,7 @@
 .vim/pack/
 .vim/.netrwhist
 .vim/systags
+
+# Machine-local overrides inside Stow-folded directories
+.config/git/config.local
+.config/tmux/local.conf
