@@ -37,10 +37,10 @@ def RemoveDir(path: string): bool
     delete(path, 'rf')
     if isdirectory(path) && has('win32')
         const winpath = substitute(path, '/', '\', 'g')
-        system(['cmd', '/c', 'attrib', '-R', '-H', '-S', '/S', '/D', winpath .. '\*'])
+        system('cmd /c attrib -R -H -S /S /D "' .. winpath .. '\*"')
         delete(path, 'rf')
         if isdirectory(path)
-            system(['cmd', '/c', 'rmdir', '/S', '/Q', winpath])
+            system('cmd /c rmdir /S /Q "' .. winpath .. '"')
         endif
     endif
     return !isdirectory(path)
