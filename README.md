@@ -9,10 +9,12 @@ Assumes a clean environment. Clone the repository into `~/.dotfiles`, preview th
 ```sh
 git clone git@github.com:kouthi/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
+mkdir -p ~/.config
 stow -n -v .
 stow .
 ```
 
+- `mkdir -p ~/.config` keeps `~/.config` a real directory. Without it, Stow links the whole directory into this repository, and other tools would write their files (including credentials) here.
 - Re-stow after updates: `stow -R .`
 - Remove symlinks: `stow -D .`
 - `.stow-local-ignore` excludes `.git`, `.gitignore`, `.gitmodules`, `.gitattributes`, `.stow-local-ignore`, `README.*`, `LICENSE.*`, and `COPYING`.
