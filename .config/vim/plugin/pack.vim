@@ -134,7 +134,7 @@ def StartTask(task: dict<any>)
     }
 
     if task.op ==# 'clone' && !isdirectory(task.parent)
-        mkdir(task.parent, 'p', 0755)
+        mkdir(task.parent, 'p', 0o755)
     endif
 
     echom printf('[%s] %s %s ...', run_label, task.op ==# 'clone' ? 'Cloning' : 'Updating', task.id)
