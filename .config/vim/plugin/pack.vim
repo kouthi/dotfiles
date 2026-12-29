@@ -5,7 +5,8 @@ if exists('g:loaded_dotfiles_pack')
 endif
 g:loaded_dotfiles_pack = 1
 
-const PACK_ROOT: string = expand('<sfile>:p:h:h') .. '/pack'
+# Use 'packpath' because <sfile> resolves to the repository when Stow links plugin/ itself
+const PACK_ROOT: string = split(&packpath, ',')[0] .. '/pack'
 
 const PACKAGES: list<dict<any>> = [
     {repo: 'romainl/Apprentice'},
